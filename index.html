@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Bible</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#fbf7f0" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#171614" media="(prefers-color-scheme: dark)">
-<meta name="claude:search" content="A King James Version Bible reading app. Swipe between chapters, choose book, chapter and verse, highlight, save, note, copy and share verses, and use a concordance and search.">
+<title>Bible</title>
+<meta name="claude:search" content="A King James Version Bible reading app. Swipe between chapters, choose book, chapter and verse, highlight, save, note, copy and share verses, use a concordance and search, and select verses to ask and discuss them with an AI study companion.">
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#fbf7f0;--ink:#38342d;--dim:#8a8377;--chip:#ece5da;--sheet:#fff;--glass:rgba(255,255,255,.55);--edge:rgba(255,255,255,.85);--acc:#8a3b2a;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -54,6 +54,10 @@ body::before{inset:0 0 auto;height:calc(env(safe-area-inset-top,0px) + 12px);bac
 body::after{height:calc(env(safe-area-inset-bottom,0px) + 18px);background:linear-gradient(transparent,var(--bg) 80%)}
 .field{position:relative}.field input{padding-right:52px}.field .x{position:absolute;right:6px;bottom:4px;width:40px;height:40px;color:var(--dim);font-size:17px}
 input[type=search]::-webkit-search-cancel-button{display:none}
+.r+.r{margin-left:0}.ask{display:block;width:100%;margin-top:12px;padding:13px;border-radius:14px;background:var(--acc);color:var(--bg);font-weight:600}
+.msg{white-space:pre-wrap;line-height:1.55;margin:10px 0;padding:11px 14px;border-radius:18px;background:var(--chip)}.msg.me{margin-left:14%;background:var(--acc);color:var(--bg)}
+.say{display:flex;gap:8px;align-items:flex-end}.say textarea{resize:none}.say button{background:var(--acc);color:var(--bg);border-radius:14px;padding:12px 16px;font-weight:600}
+.quote{font:italic 16px/1.6 "Source Serif 4",Georgia,serif;color:var(--dim);max-height:6.4em;overflow:auto;margin:0}
 .j{color:#b3202a}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .j{color:#ff8a80}}:root[data-theme=dark] .j{color:#ff8a80}
 </style></head><body>
 <header id="top"><button class="pill" id="ref"></button><button class="pill" id="ver"></button><button class="r" id="more" aria-label="Saved and settings">•••</button></header>
@@ -99,7 +103,7 @@ function redo(){const y=scrollY,a=sel;read();sel=a;paint();menu();scrollTo(0,y)}
 function menu(){if(!sel.length)return close();const ks=chosen(),all_=ks.every(k=>S.saved[k]);
 const dots=el("div","","acts");[1,2,3,4,0].forEach(n=>{const d=el("button",n?"":"✕","dot h"+n);d.setAttribute("aria-label",n?"Highlight colour "+n:"Remove highlight");d.onclick=()=>{ks.forEach(k=>n?S.hl[k]=n:delete S.hl[k]);redo()};dots.append(d)});
 const k=ks[0],a1=btns("acts",[[all_?"Unsave":"Save",()=>{ks.forEach(k=>all_?delete S.saved[k]:S.saved[k]=1);redo()}],["Note",()=>{const a=el("textarea","");a.rows=4;a.value=S.notes[k]||"";open_("Note on "+name(k),a,btns("acts",[["Save note",()=>{a.value.trim()?S.notes[k]=a.value:delete S.notes[k];redo()}]]));a.focus()}],["Copy",()=>copy(text())],["Share",async()=>{try{await navigator.share({text:text()})}catch(e){if(e.name!="AbortError")copy(text())}}]]);
-open_(label(),dots,a1,btns("acts",[["References and concordance",refs],["Compare",pickCompare],["Clear",close]]));$("#shade").hidden=true;$("main").style.paddingBottom="320px"}
+open_(label(),dots,a1,btns("acts",[["✦ Ask",()=>study(label(),text())],["References",refs],["Compare",pickCompare],["Clear",close]]));$("#shade").hidden=true;$("main").style.paddingBottom="320px"}
 function refs(){const box=el("div",""),words=el("div","","chips"),seen=new Set();
 const skip=/^(the|and|that|unto|for|his|him|shall|with|not|they|them|was|are|but|thou|thy|thee|which|from|have|this|were|their|there|will|had|you|your|her|she|all|said|then|when|also|did|into|out)$/;
 chosen().join(" ").split(" ").forEach(k=>(verse(k).match(/[A-Za-z]{3,}/g)||[]).forEach(w=>{const l=w.toLowerCase();if(!skip.test(l)&&!seen.has(l)){seen.add(l);const b=el("button",w);b.onclick=()=>{show("conc");$("#cq").value=w;remember("cq");concord()};words.append(b)}}));
@@ -109,7 +113,8 @@ if(!list.length)box.innerHTML="<p>No cross-references for this selection.</p>";
 open_("References for "+label(),el("p","Look up a word in the concordance:"),words,el("p","Related verses (OpenBible.info, CC BY):"),box,btns("acts",[["Back",menu],["Close",close]]));$("#shade").hidden=false}
 function settings(){const list=el("div","");const keys=Object.keys({...S.saved,...S.hl,...S.notes}).sort((a,b)=>{const x=a.split("."),y=b.split(".");return x[0]-y[0]||x[1]-y[1]||x[2]-y[2]});
 keys.forEach(k=>list.append(row(k,null,S.notes[k])));if(!keys.length)list.innerHTML="<p>Tap any verse to highlight, save or add a note. It will show up here.</p>";
-open_("My verses",btns("acts",[["A −",()=>{S.fs=Math.max(16,S.fs-2);look();keep()}],["A +",()=>{S.fs=Math.min(32,S.fs+2);look();keep()}],["Light / dark",()=>{const d=S.th?S.th=="dark":matchMedia("(prefers-color-scheme:dark)").matches;S.th=d?"light":"dark";look();keep()}]]),list)}
+const rc=el("div","","acts"),rb=el("button","✦ Recent chats");rb.onclick=recentChats;rc.append(rb);
+open_("My verses",rc,btns("acts",[["A −",()=>{S.fs=Math.max(16,S.fs-2);look();keep()}],["A +",()=>{S.fs=Math.min(32,S.fs+2);look();keep()}],["Light / dark",()=>{const d=S.th?S.th=="dark":matchMedia("(prefers-color-scheme:dark)").matches;S.th=d?"light":"dark";look();keep()}]]),list)}
 function row(k,re,note){let h=esc(verse(k));if(re)h=h.replace(re,"<mark>$&</mark>");const r=el("button",`<b>${name(k)}</b>${h}${note?"<br><i>"+esc(note)+"</i>":""}`,"hit");r.onclick=()=>go(k);return r}
 const all=f=>B.forEach((bk,b)=>bk.forEach((ch,c)=>ch.forEach((t,v)=>f(t,b,c,v))));
 function results(out,keys,re){let n=0;const box=el("div",""),more=el("button","Show more","pill");const add=()=>{keys.slice(n,n+=50).forEach(k=>box.append(row(k,re)));more.hidden=n>=keys.length};more.onclick=add;add();out.append(box,more)}
@@ -145,7 +150,36 @@ const vs=sel.length?[...sel].sort((a,b)=>a-b):B[S.b][S.c].map((_,i)=>i),b=S.b,c=
 try{for(const k of ks)cache[k]=cache[k]||await unzip(k)}catch(e){return toast("Couldn’t open that version")}
 const box=el("div","");vs.forEach(v=>box.append(el("div",`<b>${N[b]} ${c+1}:${v+1}</b>`+[S.ver,...ks].map(k=>`<p><small>${SH[k]||k}</small><br>${cache[k][b][c][v]?paintRed(cache[k][b][c][v],b,c,v,k):"Not in this version"}</p>`).join(""),"hit")));
 open_("Compare",btns("acts",[["Change versions",pickCompare],["Back",menu],["Close",close]]),box);$("#shade").hidden=false}
-let RL={};
+let RL={},busy=null;
+const chapterRef=()=>N[S.b]+" "+(S.c+1);
+function study(ref,quote){const c={ref,quote,ver:S.ver,ctx:B[S.b][S.c].map((t,i)=>(i+1)+" "+t).join(" "),msgs:[]};openChat(S.chats.find(x=>same(x,c))||c)}
+function chat(){const C=S.chat,log=el("div",""),inp=el("textarea",""),send=el("button","Send"),say=el("div","","say");
+inp.rows=2;inp.placeholder="Ask about "+C.ref;inp.id="ask";say.append(inp,send);
+const q=el("p","","quote");q.textContent=C.quote;
+const chips=el("div","","chips");["Explain this","What’s the background?","How can I apply it?","Related passages"].forEach(t=>{const b=el("button",t);b.onclick=()=>ask(t);chips.append(b)});
+const draw=()=>{log.innerHTML="";C.msgs.forEach(m=>{const d=el("div","","msg"+(m.role=="user"?" me":""));d.textContent=m.content||"Thinking…";log.append(d)});send.textContent=busy?"Stop":"Send";$("#sheet").scrollTop=1e9};
+C.draw=draw;send.onclick=()=>busy?busy.abort():ask(inp.value);
+open_("✦ "+C.ref,q,log,chips,say,btns("acts",[["Recent chats",recentChats],["Clear chat",()=>{if(busy)busy.abort();busy=null;C.msgs=[];S.chats=S.chats.filter(x=>!same(x,C));keep();chat()}],["Close",close]]));$("#shade").hidden=false;draw();
+async function ask(t){t=t.trim();if(!t||busy)return;const ac=busy=new AbortController();inp.value="";
+const mine={role:"user",content:t},reply={role:"assistant",content:""};C.msgs.push(mine,reply);S.chats=[C,...S.chats.filter(x=>!same(x,C))].slice(0,10);keep();C.draw();
+const redraw=()=>{if(S.chat===C)C.draw()};
+try{const sample=await window.claude?.use?.("sample");if(!sample)throw{code:"none"};
+const hist=C.msgs.slice(0,-1).slice(-11).map(m=>({role:m.role,content:m.content}));
+hist[0]={role:"user",content:`You are a warm, knowledgeable Bible study companion. We are discussing ${C.ref} (${C.ver}).
+Selected text: ${C.quote}
+Whole chapter for context: ${C.ctx}
+Keep every answer short: 2 to 4 sentences, under 70 words. Answer only what was asked, in everyday words, with no introduction, recap or extra background. Go longer only when I ask for more detail. If Christian traditions differ in a way that matters to the question, say so in one sentence. Say when you are unsure, and never invent quotations or references. Plain text, no markdown.
+
+My question: ${hist[0].content}`};
+const out=await sample(hist,{signal:ac.signal,cache:false,onText:({text})=>{reply.content=text;redraw()}});
+reply.content=out.text}
+catch(e){if(e.text)reply.content=e.text;if(!reply.content){C.msgs.splice(C.msgs.indexOf(mine),2);inp.value=t;
+if(!ac.signal.aborted)toast(e.code=="rate_limited"?"Usage limit reached. Try again later.":e.code=="not_granted"?"Allow AI access to use the companion":e.code=="none"?"The companion isn’t available in this view":"Couldn’t get an answer. Try again.")}}
+if(busy===ac)busy=null;keep();redraw()}}
+S.chats=S.chats||(S.chat&&S.chat.msgs.length?[S.chat]:[]);
+const same=(a,b)=>a.ref==b.ref&&a.quote==b.quote;
+function openChat(c){if(busy)busy.abort();busy=null;S.chat=c;keep();chat()}
+function recentChats(){const box=el("div",""),list=S.chats.filter(c=>c.msgs.length);list.forEach(c=>{const r=el("button",`<b>${esc(c.ref)} (${esc(c.ver)})</b>${esc(c.msgs[0].content)}`,"hit");r.onclick=()=>openChat(c);box.append(r)});if(!list.length)box.innerHTML="<p>Tap a verse, then ✦ Ask. Your chats will show up here.</p>";open_("Recent chats",box,btns("acts",[["Clear all",()=>{if(busy)busy.abort();busy=null;S.chats=[];S.chat=null;keep();recentChats()}],["Close",close]]));$("#shade").hidden=false}
 function paintRed(t,b,c,v,ver){const r=RL[id(b,c,v)];if(!r)return esc(t);if(ver!="KJV"){const all_=r.reduce((n,[a,z])=>n+z-a,0)>=(cache.KJV?cache.KJV[b][c][v].length*.95:1e9);return all_?`<span class="j">${esc(t)}</span>`:esc(t)}
 let h="",p=0;for(const[a,z]of r){h+=esc(t.slice(p,a))+`<span class="j">${esc(t.slice(a,z))}</span>`;p=z}return h+esc(t.slice(p))}
 const unzip=async n=>JSON.parse(await new Response(new Blob([Uint8Array.from(atob(document.getElementById("d-"+n).textContent),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
@@ -158,4 +192,4 @@ let down=false;nav.onpointerdown=e=>{down=true;nav.setPointerCapture(e.pointerId
 nav.onpointermove=e=>down&&place(pos(e));
 nav.onpointerup=e=>{if(!down)return;down=false;nav.classList.remove("drag");show(T[Math.round(pos(e))])};
 nav.onpointercancel=()=>{down=false;nav.classList.remove("drag");place(T.indexOf(tab))};
-</script><script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js");navigator.serviceWorker.ready.then(()=>{const t=document.createElement("div");t.className="glass";t.textContent="Ready to use offline";t.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:110px;padding:10px 20px;border-radius:30px;z-index:30";if(!localStorage.getItem("off")){document.body.append(t);setTimeout(()=>t.remove(),3000);localStorage.setItem("off",1)}})}</script></body></html>
+</script></body></html>
